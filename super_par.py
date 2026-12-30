@@ -61,9 +61,9 @@ def calculation_worker(question: str) -> str:
         {"messages": [HumanMessage(content=question)]}
     )
 
-    for message in result1["messages"]:
-        if isinstance(message, ToolMessage):
-            print(message.name, ":", message.content)
+    # for message in result1["messages"]:
+    #     if isinstance(message, ToolMessage):
+    #         print(message.name, ":", message.content)
 
     return result1["messages"][-1].content
 
@@ -79,9 +79,9 @@ def api_worker(question: str) -> str:
         {"messages": [HumanMessage(content=question)]}
     )
 
-    for message in result2["messages"]:
-        if isinstance(message, ToolMessage):
-            print(message.name, ":", message.content)
+    # for message in result2["messages"]:
+    #     if isinstance(message, ToolMessage):
+    #         print(message.name, ":", message.content)
 
     return result2["messages"][-1].content
 
@@ -119,15 +119,15 @@ supervisor = create_agent(
 result3 = supervisor.invoke(
     {"messages": [
         HumanMessage(
-            content="Multiply 10 by 15 get the temperature of London"
+            content="Multiply 20 by 5 get the temperature of Banglore"
         )
     ]}
 )
 
 print(result3["messages"][-1].content)
 
-for message in result3["messages"]:
-    if isinstance(message, ToolMessage):
-        print(message.name, ":", message.content)
+# for message in result3["messages"]:
+#     if isinstance(message, ToolMessage):
+#         print(message.name, ":", message.content)
 
 
