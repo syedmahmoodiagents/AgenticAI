@@ -2,7 +2,7 @@ import requests
 from langchain_ollama import ChatOllama
 from langchain_core.tools import tool
 from langchain.agents import create_agent
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, ToolMessage
 
 @tool
 def add(a: float, b: float) -> float:
@@ -21,7 +21,7 @@ def get_temperature(city: str) -> float:
     url = f"https://wttr.in/{city}?format=j1"
 
     response = requests.get(url, timeout=15)
-    response.raise_for_status()
+    
     data = response.json()
 
     return float(data["current_condition"][0]["temp_C"])
@@ -57,11 +57,16 @@ def calculation_worker(question: str) -> str:
 
     print("Calculation Agent Invoked:", question)
 
-    result = calculation_agent.invoke(
+    result1 = calculation_agent.invoke(
         {"messages": [HumanMessage(content=question)]}
     )
 
-    return result["messages"][-1].content
+    for message in result1["messages"]:
+        if isinstance(message, ToolMessage):
+            print(message.name, ":", message.content)
+
+    return result1["messages"][-1].content
+
 
 
 @tool
@@ -70,35 +75,59 @@ def api_worker(question: str) -> str:
 
     print("API Agent Invoked:", question)
 
-    result = api_agent.invoke(
+    result2 = api_agent.invoke(
         {"messages": [HumanMessage(content=question)]}
     )
 
-    return result["messages"][-1].content
+    for message in result2["messages"]:
+        if isinstance(message, ToolMessage):
+            print(message.name, ":", message.content)
+
+    return result2["messages"][-1].content
+
 
 supervisor = create_agent(
     model=llm,
     tools=[calculation_worker, api_worker],
     system_prompt="""
-    You are a supervisor agent.
+    You are a task decomposition and delegation agent.
 
-    Never perform operations yourself.
+    Identify every independent task in the user question.
+
+    The order of tasks in the question does not matter.
+
     Delegate mathematics to calculation_worker.
-    Delegate external information to api_worker.
+    Delegate temperature and weather to api_worker.
 
-    For independent tasks, request both workers
-    together in the same tool-calling response.
+    If both tasks are present, invoke BOTH workers.
 
-    Wait for their results and combine them.
+    Example 1:
+    User: Get temperature of London and multiply 10 by 15.
+    Call api_worker for temperature of London.
+    Call calculation_worker for multiply 10 by 15.
+
+    Example 2:
+    User: Multiply 10 by 15 and get temperature of London.
+    Call calculation_worker for multiply 10 by 15.
+    Call api_worker for temperature of London.
+
+    Do not finish until every task has been completed.
+    Include all worker results in the final answer.
     """
 )
 
-result = supervisor.invoke(
+result3 = supervisor.invoke(
     {"messages": [
         HumanMessage(
-            content="Multiply 10 by 3 and get the temperature of Bangalore"
+            content="Multiply 10 by 15 get the temperature of London"
         )
     ]}
 )
 
-print(result["messages"][-1].content)
+print(result3["messages"][-1].content)
+
+for message in result3["messages"]:
+    if isinstance(message, ToolMessage):
+        print(message.name, ":", message.content)
+
+
